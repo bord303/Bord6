@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ru" id="html">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bord</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bord">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121212">
+
+<meta name="claude:search" content="Bord is a two-player board game on an 8x8 chessboard with switchable color themes, five interface languages and a numeric Elo rating, similar to Halma. Each side has 12 pawn pieces in one corner and must move them to the opposite corner by stepping or jumping over any pieces. Tap a piece, then a highlighted square. Play against the computer or with a friend on one device.">
+<style>
+:root{--bg:#121212;--fg:#f1f1ee;--muted:#9a9a96;--light:#eeeed2;--dark:#769656;--accent:#3ddc97;--gold:rgba(255,190,0,.30);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+html,body{height:100%}
+body{height:100vh;height:100dvh;min-height:0;padding:calc(var(--safe-t) + 8px) 6px calc(var(--safe-b) + 6px);gap:6px;overflow:hidden}
+.top{width:100%;max-width:900px;display:flex;align-items:center;gap:6px;position:relative}
+.sp{flex:1}
+.btn{appearance:none;border:1px solid #3a3a3a;background:#222;color:var(--fg);padding:8px 11px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;line-height:1}
+.btn:active{transform:scale(.97)}
+.btn.on{background:var(--fg);color:#111;border-color:var(--fg)}
+.btn.icon{font-size:19px;min-width:42px;height:40px;padding:0 8px}
+.pal{position:relative}
+.rating{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;padding:0 4px}
+.rating .rl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.rating b{font-size:19px;font-variant-numeric:tabular-nums}
+.rating .dl{font-size:11px;font-weight:700;height:12px}
+.status{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;min-height:28px}
+.score{display:flex;gap:14px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;align-items:center}
+.score>span{display:flex;align-items:center;gap:4px}
+.mini{width:26px;height:26px;display:inline-block;--pf:#f4f4f7;--pk:#6f717e;--ps:rgba(70,80,120,.24);--ph:#fff}
+.mini.b{--pf:#484850;--pk:#1c1c22;--ps:rgba(0,0,0,.34);--ph:rgba(255,255,255,.25)}
+.mini svg,.piece svg{width:100%;height:100%;display:block}
+.menu{display:none;position:absolute;left:0;top:calc(100% + 8px);z-index:20;background:#1f1f1f;border:1px solid #3a3a3a;border-radius:12px;padding:6px;min-width:190px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.menu.show{display:block}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:var(--fg);font-size:15px;padding:9px 10px;border-radius:8px;cursor:pointer;text-align:left}
+.menu button:hover,.menu button.cur{background:#2c2c2c}
+.sw2{width:28px;height:28px;border-radius:50%;border:2px solid #555;flex:none}
+.stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#toast{position:fixed;left:50%;top:calc(var(--safe-t) + 64px);transform:translateX(-50%);background:rgba(240,240,236,.95);color:#111;padding:8px 16px;border-radius:20px;font-size:14px;font-weight:700;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style>
+<style>
+#board{position:relative;width:90vmin;height:90vmin;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border:3px solid #2b2b2b;border-radius:8px;overflow:hidden;touch-action:manipulation;user-select:none;flex:none}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cell.l{background:var(--light)}
+.cell.d{background:var(--dark)}
+.cell.base::before{content:"";position:absolute;inset:0;background:var(--gold);pointer-events:none}
+.cell.last::after{content:"";position:absolute;inset:0;background:rgba(255,235,60,.38);pointer-events:none}
+.cell.hint::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(20,20,20,.34);pointer-events:none}
+.cell.sel{box-shadow:inset 0 0 0 4px #f5e642}
+.piece{width:94%;height:94%;position:relative;z-index:1;transition:transform .12s;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));--pf:#f4f4f7;--pk:#6f717e;--ps:rgba(70,80,120,.24);--ph:#fff}
+.piece.b{--pf:#484850;--pk:#1c1c22;--ps:rgba(0,0,0,.34);--ph:rgba(255,255,255,.25)}
+.cell.sel .piece{animation:wig .55s ease-in-out infinite}
+@keyframes wig{0%,100%{transform:scale(1.1) rotate(-5deg)}50%{transform:scale(1.14) rotate(5deg)}}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.cell.hint::after{animation:pop .2s ease-out}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.mini.big{width:92px;height:92px;animation:bob 2.2s ease-in-out infinite;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
+.mini.big.b{animation-delay:-1.1s}
+#splash{background:radial-gradient(circle at 50% 28%,#2c3d24 0%,#121212 68%);z-index:40}
+.splash{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;width:100%;max-width:360px}
+.sp-pawns{display:flex;gap:18px;margin-bottom:4px}
+.splash h1{margin:0;font-size:56px;letter-spacing:.16em;font-weight:900;padding-left:.16em}
+.splash p{margin:0 0 10px;color:var(--muted);font-size:16px;line-height:1.4}
+.btn.big{font-size:19px;padding:15px 30px;min-width:240px;border-radius:14px}
+.sp-rating{color:var(--muted);font-size:14px;margin-top:6px}
+.sp-rating b{color:var(--fg);font-size:17px}
+.sp-langs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.sp-langs button{background:#1d1d1d;border:1px solid #333;color:var(--muted);border-radius:16px;padding:6px 11px;font-size:13px;cursor:pointer}
+.sp-langs button.cur{background:var(--fg);color:#111;border-color:var(--fg)}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.ovl.show{display:flex}
+.card{background:#1f1f1f;border:1px solid #333;border-radius:16px;padding:24px 26px;text-align:center;max-width:380px;max-height:86vh;overflow:auto}
+.card h2{margin:0 0 8px;font-size:24px}
+.card p{margin:0 0 18px;color:var(--muted)}
+.card.left{text-align:left;font-size:14px;line-height:1.5;color:#d6d6d2}
+.card.left ul{margin:8px 0 12px;padding-left:20px}
+.card.left .lg{font-size:13px;margin:0 0 16px}
+.card.left i{display:inline-block;width:12px;height:12px;background:rgba(255,190,0,.6);vertical-align:-1px;border-radius:2px}
+.card.left .btn{display:block;margin:0 auto}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="pawn" viewBox="0 0 100 100">
+  <g style="fill:var(--pf);stroke:var(--pk)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M42 46 L58 46 C58 62 62 72 73 79 L27 79 C38 72 42 62 42 46 Z"/>
+    <rect x="26" y="77" width="48" height="6" rx="3"/>
+    <rect x="21" y="81" width="58" height="9" rx="4.5"/>
+    <rect x="17" y="88" width="66" height="10" rx="5"/>
+    <ellipse cx="50" cy="43" rx="20" ry="6.5"/>
+    <circle cx="50" cy="24" r="16"/>
+  </g>
+  <g style="fill:var(--ps)">
+    <path d="M50 8 A16 16 0 0 0 50 40 A9 16 0 0 1 50 8 Z"/>
+    <path d="M50 36.5 A20 6.5 0 0 0 50 49.5 A10 6.5 0 0 1 50 36.5 Z"/>
+    <path d="M42 46 C42 62 38 72 27 79 L38 79 C46 71 50 62 50 46 Z"/>
+    <path d="M26 79 H44 V83 H29 A3 3 0 0 1 26 80 Z"/>
+    <path d="M26 82 H44 V90 H26 A5 4.5 0 0 1 21 85.5 A4.5 4.5 0 0 1 26 82 Z"/>
+    <path d="M22 89 H42 V98 H22 A5 5 0 0 1 17 93 A5 5 0 0 1 22 89 Z"/>
+  </g>
+  <g style="fill:var(--ph)">
+    <circle cx="57.5" cy="17.5" r="3.4"/><circle cx="61" cy="25" r="2.1"/>
+    <rect x="52" y="84" width="20" height="2.6" rx="1.3"/><rect x="48" y="92.5" width="26" height="2.6" rx="1.3"/>
+  </g>
+</symbol></defs></svg>
+<div class="top">
+  <div class="pal"><button class="btn icon" id="langBtn" aria-label="Language" aria-haspopup="true">🌐</button><div class="menu" id="langMenu"></div></div>
+  <div class="pal"><button class="btn icon" id="palBtn" aria-label="Board colors" aria-haspopup="true">🎨</button><div class="menu" id="palMenu"></div></div>
+  <button class="btn icon" id="helpBtn" aria-label="Rules">❓</button>
+  <button class="btn icon" id="modeBtn" aria-label="Mode">🤖</button>
+  <div class="sp"></div>
+  <div class="rating"><span class="rl" data-i18n="rating"></span><b id="rt">1000</b><span class="dl" id="rd"></span></div>
+  <button class="btn icon" id="newBtn" aria-label="New game">↻</button>
+</div>
+<div class="status">
+  <span class="mini w" id="turnDot"><svg viewBox="0 0 100 100"><use href="#pawn"/></svg></span>
+  <div class="score"><span><span class="mini w"><svg viewBox="0 0 100 100"><use href="#pawn"/></svg></span><b id="sw">0</b>/12</span><span><span class="mini b"><svg viewBox="0 0 100 100"><use href="#pawn"/></svg></span><b id="sb">0</b>/12</span></div>
+</div>
+<div class="stage" id="stage"><div id="board" role="grid" aria-label="Bord 8x8"></div></div>
+<div id="toast"></div>
+<div class="ovl show" id="splash"><div class="splash">
+  <div class="sp-pawns"><span class="mini w big"><svg viewBox="0 0 100 100"><use href="#pawn"/></svg></span><span class="mini b big"><svg viewBox="0 0 100 100"><use href="#pawn"/></svg></span></div>
+  <h1>BORD</h1>
+  <p data-i18n="tag"></p>
+  <button class="btn on big" id="spStart" data-i18n="start"></button>
+  <button class="btn big" id="sp2P" data-i18n="twoP"></button>
+  <div class="sp-rating"><span data-i18n="rating"></span>: <b id="spRt">1000</b></div>
+  <div class="sp-langs" id="spLangs"></div>
+</div></div>
+<div class="ovl" id="rulesOv"><div class="card left"><h2 data-i18n="rules"></h2><ul id="rulesUl"></ul><p class="lg"><i></i> <span id="legendTxt"></span></p><button class="btn on" id="rulesClose" data-i18n="close"></button></div></div>
+<div class="ovl" id="overlay"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><button class="btn on" id="ovBtn" data-i18n="again"></button></div></div>
+
+<script>
+const N = 8, EMPTY = 0, WHITE = 1, BLACK = 2;
+const OFFS = [];
+for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) OFFS.push([r,c]); // 3 в высоту, 4 в длину
+const DIRS = [[-1,0],[1,0],[0,-1],[0,1]]; // только вертикаль и горизонталь
+
+function baseOf(p){ return OFFS.map(([r,c]) => p === WHITE ? (N-1-r)*N + (N-1-c) : r*N + c); }
+function goalOf(p){ return baseOf(p === WHITE ? BLACK : WHITE); }
+function newBoard(){
+  const b = Array(N*N).fill(EMPTY);
+  baseOf(WHITE).forEach(i => b[i] = WHITE);
+  baseOf(BLACK).forEach(i => b[i] = BLACK);
+  return b;
+}
+// Все клетки, куда может попасть фигура: шаг или цепочка прыжков. Map: клетка -> путь.
+function reach(board, from){
+  const b = board.slice(); b[from] = EMPTY;
+  const res = new Map();
+  const fr = Math.floor(from/N), fc = from % N;
+  for (const [dr,dc] of DIRS){
+    const r = fr+dr, c = fc+dc;
+    if (r>=0 && r<N && c>=0 && c<N && b[r*N+c] === EMPTY) res.set(r*N+c, [from, r*N+c]);
+  }
+  const seen = new Map([[from,[from]]]);
+  const q = [from];
+  while (q.length){
+    const cur = q.shift(), cr = Math.floor(cur/N), cc = cur % N;
+    for (const [dr,dc] of DIRS){
+      const lr = cr+2*dr, lc = cc+2*dc;
+      if (lr<0 || lr>=N || lc<0 || lc>=N) continue;
+      const l = lr*N+lc;
+      if (seen.has(l)) continue;
+      if (b[(cr+dr)*N + (cc+dc)] !== EMPTY && b[l] === EMPTY){
+        const path = [...seen.get(cur), l];
+        seen.set(l, path); q.push(l);
+        if (!res.has(l)) res.set(l, path);
+      }
+    }
+  }
+  return res;
+}
+function hasWon(board, p){
+  const g = goalOf(p);
+  return g.every(i => board[i] !== EMPTY) && g.some(i => board[i] === p);
+}
+function countIn(board, p){ return goalOf(p).filter(i => board[i] === p).length; }
+function dist(p, i){
+  const r = Math.floor(i/N), c = i % N;
+  return p === WHITE ? r + c : (N-1-r) + (N-1-c);
+}
+function potential(board, p){
+  const goal = goalOf(p), gs = new Set(goal);
+  const free = goal.filter(g => board[g] !== p);
+  let t = 0;
+  for (let i = 0; i < N*N; i++){
+    if (board[i] !== p) continue;
+    if (gs.has(i)) t += dist(p,i) * 0.5;
+    else {
+      let m = 99;
+      for (const g of free){
+        const d = Math.abs(Math.floor(i/N) - Math.floor(g/N)) + Math.abs(i%N - g%N);
+        if (d < m) m = d;
+      }
+      t += 10 + m;
+    }
+  }
+  return t;
+}
+function aiPick(board, p, last){
+  let best = null, bs = -1e9;
+  const before = potential(board, p);
+  for (let i = 0; i < N*N; i++){
+    if (board[i] !== p) continue;
+    for (const [d, path] of reach(board, i)){
+      const nb = board.slice(); nb[i] = EMPTY; nb[d] = p;
+      let s = before - potential(nb, p) + Math.random()*0.3;
+      if (last && last.from === d && last.to === i) s -= 2;
+      if (s > bs){ bs = s; best = {from:i, to:d, path}; }
+    }
+  }
+  return best;
+}
+if (typeof module !== 'undefined') module.exports = {N,WHITE,BLACK,baseOf,goalOf,newBoard,reach,hasWon,aiPick,countIn};
+
+if (typeof document !== 'undefined'){
+  const $ = id => document.getElementById(id);
+  const I18N = {
+    ru:{name:'Русский',close:'Закрыть',start:'Начать',tag:'Переведи все фигуры в противоположный угол',newGame:'Новая игра',vsAI:'Против компьютера',twoP:'Вдвоём',turnW:'Ход белых',turnB:'Ход чёрных',yourTurn:'Ваш ход',thinking:'Компьютер думает…',over:'Игра окончена',rules:'Правила',
+      r:['У каждого по 12 фигур в своём углу блоком 3×4: белые внизу справа, чёрные вверху слева.','Цель — перевести все фигуры в противоположный угол.','Ход: на соседнюю свободную клетку по вертикали или горизонтали (не по диагонали) или прыжок через соседнюю фигуру, свою или чужую, на свободную клетку сразу за ней.','Прыжки можно соединять в цепочку за один ход.','Побеждает тот, кто первым займёт весь целевой угол (хотя бы одна фигура — своя).','Рейтинг считается по системе Эло только в игре против компьютера: стартовый 1000.'],
+      legend:'Золотые углы: старт одной стороны и цель другой. Тёмные точки — куда можно пойти.',youWin:'Вы победили! 🎉',aiWin:'Победил компьютер',wWin:'Победили белые!',bWin:'Победили чёрные!',full:'Весь целевой угол занят.',again:'Играть снова',rating:'Рейтинг',
+      th:{green:'Зелёная',brown:'Деревянная',blue:'Голубая',purple:'Фиолетовая',bw:'Чёрно-белая'}},
+    en:{name:'English',close:'Close',start:'Start',tag:'Move all your pieces to the opposite corner',newGame:'New game',vsAI:'Vs computer',twoP:'2 players',turnW:"White's turn",turnB:"Black's turn",yourTurn:'Your turn',thinking:'Computer is thinking…',over:'Game over',rules:'Rules',
+      r:['Each side has 12 pieces in its corner in a 3×4 block: white bottom right, black top left.','Goal: move all your pieces to the opposite corner.','Move: one step to a free neighbouring square, up, down, left or right (no diagonals), or jump over a neighbouring piece, yours or not, to the free square right behind it.','Jumps can be chained in a single move.','The first player to fill the whole target corner wins (at least one piece must be yours).','Rating uses the Elo system, only in games against the computer. You start at 1000.'],
+      legend:'Gold corners: one side\'s start and the other side\'s goal. Dark dots show where you can move.',youWin:'You win! 🎉',aiWin:'The computer wins',wWin:'White wins!',bWin:'Black wins!',full:'The whole target corner is filled.',again:'Play again',rating:'Rating',
+      th:{green:'Green',brown:'Wood',blue:'Blue',purple:'Purple',bw:'Black & white'}},
+    zh:{name:'中文',close:'关闭',start:'开始',tag:'把所有棋子移到对角的角落',newGame:'新游戏',vsAI:'对战电脑',twoP:'双人对战',turnW:'白方走棋',turnB:'黑方走棋',yourTurn:'轮到你了',thinking:'电脑思考中…',over:'游戏结束',rules:'规则',
+      r:['双方各有12个棋子，以3×4的方块摆在自己的角落：白方在右下，黑方在左上。','目标：把所有棋子移到对角的角落。','走法：向上下左右（不能斜走）走一格到空位，或跳过相邻的棋子（自己或对方的）落到其后的空位。','一步中可以连续跳跃。','先占满整个目标角落的一方获胜（其中至少有一个自己的棋子）。','积分采用Elo系统，仅在对战电脑时计算，初始为1000。'],
+      legend:'金色角落：一方的起点，也是另一方的目标。深色圆点表示可走的位置。',youWin:'你赢了！🎉',aiWin:'电脑获胜',wWin:'白方获胜！',bWin:'黑方获胜！',full:'目标角落已被占满。',again:'再玩一次',rating:'积分',
+      th:{green:'绿色',brown:'木纹',blue:'蓝色',purple:'紫色',bw:'黑白'}},
+    es:{name:'Español',close:'Cerrar',start:'Empezar',tag:'Lleva todas tus fichas a la esquina opuesta',newGame:'Nueva partida',vsAI:'Contra el ordenador',twoP:'2 jugadores',turnW:'Turno de blancas',turnB:'Turno de negras',yourTurn:'Tu turno',thinking:'El ordenador piensa…',over:'Fin de la partida',rules:'Reglas',
+      r:['Cada bando tiene 12 fichas en su esquina, en un bloque de 3×4: las blancas abajo a la derecha y las negras arriba a la izquierda.','Objetivo: llevar todas tus fichas a la esquina opuesta.','Movimiento: un paso a una casilla libre contigua, en vertical u horizontal (sin diagonales), o salto sobre una ficha contigua, propia o rival, hasta la casilla libre justo detrás.','Los saltos se pueden encadenar en un mismo turno.','Gana quien primero llene toda la esquina objetivo (al menos una ficha debe ser tuya).','La puntuación usa el sistema Elo, solo contra el ordenador. Empiezas con 1000.'],
+      legend:'Esquinas doradas: salida de un bando y meta del otro. Los puntos oscuros indican dónde puedes mover.',youWin:'¡Has ganado! 🎉',aiWin:'Gana el ordenador',wWin:'¡Ganan las blancas!',bWin:'¡Ganan las negras!',full:'Toda la esquina objetivo está ocupada.',again:'Jugar otra vez',rating:'Puntuación',
+      th:{green:'Verde',brown:'Madera',blue:'Azul',purple:'Morado',bw:'Blanco y negro'}},
+    de:{name:'Deutsch',close:'Schließen',start:'Starten',tag:'Bringe alle Steine in die gegenüberliegende Ecke',newGame:'Neues Spiel',vsAI:'Gegen den Computer',twoP:'2 Spieler',rules:'Regeln',
+      r:['Jede Seite hat 12 Steine in ihrer Ecke, als 3×4-Block: Weiß unten rechts, Schwarz oben links.','Ziel: Bringe alle deine Steine in die gegenüberliegende Ecke.','Zug: ein Schritt auf ein freies Nachbarfeld nach oben, unten, links oder rechts (nicht diagonal) oder ein Sprung über einen benachbarten Stein, eigen oder gegnerisch, auf das freie Feld direkt dahinter.','Sprünge können in einem Zug verkettet werden.','Wer zuerst die gesamte Zielecke füllt, gewinnt (mindestens ein Stein muss dir gehören).','Die Wertung nutzt das Elo-System, nur in Spielen gegen den Computer. Du startest bei 1000.'],
+      legend:'Goldene Ecken: Start der einen Seite und Ziel der anderen. Dunkle Punkte zeigen mögliche Züge.',youWin:'Du hast gewonnen! 🎉',aiWin:'Der Computer gewinnt',wWin:'Weiß gewinnt!',bWin:'Schwarz gewinnt!',full:'Die ganze Zielecke ist besetzt.',again:'Nochmal spielen',rating:'Wertung',
+      th:{green:'Grün',brown:'Holz',blue:'Blau',purple:'Lila',bw:'Schwarz-Weiß'}},
+    pt:{name:'Português',close:'Fechar',start:'Começar',tag:'Leve todas as peças para o canto oposto',newGame:'Novo jogo',vsAI:'Contra o computador',twoP:'2 jogadores',rules:'Regras',
+      r:['Cada lado tem 12 peças no seu canto, em um bloco de 3×4: as brancas embaixo à direita e as pretas em cima à esquerda.','Objetivo: levar todas as suas peças para o canto oposto.','Movimento: um passo para uma casa livre vizinha, na vertical ou horizontal (sem diagonais), ou um salto sobre uma peça vizinha, sua ou do adversário, para a casa livre logo atrás.','Os saltos podem ser encadeados em uma única jogada.','Vence quem primeiro preencher todo o canto de destino (pelo menos uma peça deve ser sua).','A pontuação usa o sistema Elo, apenas em partidas contra o computador. Você começa com 1000.'],
+      legend:'Cantos dourados: início de um lado e destino do outro. Os pontos escuros mostram onde você pode jogar.',youWin:'Você venceu! 🎉',aiWin:'O computador venceu',wWin:'As brancas venceram!',bWin:'As pretas venceram!',full:'O canto de destino está todo ocupado.',again:'Jogar de novo',rating:'Pontuação',
+      th:{green:'Verde',brown:'Madeira',blue:'Azul',purple:'Roxo',bw:'Preto e branco'}}
+  };
+  let lang = 'en';
+  try { lang = localStorage.getItem('bord-lang') || ''; } catch(e){}
+  if (!I18N[lang]){ const nl = (navigator.language || 'en').slice(0,2).toLowerCase(); lang = I18N[nl] ? nl : (nl === 'kk' || nl === 'ky' || nl === 'uk' || nl === 'be' ? 'ru' : 'en'); }
+  const L = k => I18N[lang][k];
+
+  // Рейтинг Эло (только против компьютера)
+  const AI_RATING = 1000, K = 32;
+  let rating = 1000;
+  try { const v = parseInt(localStorage.getItem('bord-rating'), 10); if (v >= 0) rating = v; } catch(e){}
+  function showRating(delta){
+    $('rt').textContent = rating; if ($('spRt')) $('spRt').textContent = rating;
+    const d = $('rd');
+    d.textContent = delta ? (delta > 0 ? '+' : '') + delta : '';
+    d.style.color = delta > 0 ? '#5fd38d' : '#ef7b7b';
+  }
+  function updateRating(won){
+    const exp = 1 / (1 + Math.pow(10, (AI_RATING - rating) / 400));
+    const nr = Math.max(0, Math.round(rating + K * ((won ? 1 : 0) - exp)));
+    const delta = nr - rating; rating = nr;
+    try { localStorage.setItem('bord-rating', String(rating)); } catch(e){}
+    showRating(delta);
+    return delta;
+  }
+  let board, turn, mode = 'ai', sel = null, hints = new Map(), busy = false, over = false, last = null, lastAI = null;
+  const boardEl = $('board');
+  const baseSet = new Set([...baseOf(WHITE), ...baseOf(BLACK)]);
+  const cells = [];
+  for (let i = 0; i < N*N; i++){
+    const r = Math.floor(i/N), c = i % N;
+    const el = document.createElement('div');
+    el.className = 'cell ' + ((r+c) % 2 ? 'd' : 'l') + (baseSet.has(i) ? ' base' : '');
+    el.dataset.i = i;
+    el.addEventListener('click', () => onCell(i));
+    boardEl.appendChild(el); cells.push(el);
+  }
+  function render(){
+    cells.forEach((el, i) => {
+      el.classList.toggle('sel', sel === i);
+      el.classList.toggle('hint', hints.has(i));
+      el.classList.toggle('last', !!last && (last.from === i || last.to === i));
+      const v = board[i];
+      let pc = el.firstElementChild;
+      if (v === EMPTY){ if (pc) pc.remove(); }
+      else {
+        if (!pc){ pc = document.createElement('div'); pc.innerHTML = '<svg viewBox="0 0 100 100"><use href="#pawn"/></svg>'; el.appendChild(pc); }
+        pc.className = 'piece ' + (v === WHITE ? 'w' : 'b');
+      }
+    });
+    $('sw').textContent = countIn(board, WHITE);
+    $('sb').textContent = countIn(board, BLACK);
+    const dot = $('turnDot'); dot.className = 'mini ' + (turn === WHITE ? 'w' : 'b'); dot.style.visibility = mode === 'ai' ? 'hidden' : 'visible';
+  }
+  function start(){
+    board = newBoard(); turn = WHITE; sel = null; hints = new Map(); busy = false; over = false; last = null; lastAI = null;
+    $('overlay').classList.remove('show'); showRating(0); render();
+  }
+  function isHuman(){ return mode === '2p' || turn === WHITE; }
+  function onCell(i){
+    if (busy || over || !isHuman()) return;
+    if (board[i] === turn){ sel = i; hints = reach(board, i); render(); return; }
+    if (sel !== null && hints.has(i)){ doMove(sel, i, hints.get(i)); return; }
+    sel = null; hints = new Map(); render();
+  }
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function doMove(from, to, path){
+    busy = true; sel = null; hints = new Map();
+    const p = board[from];
+    board[from] = EMPTY; last = {from, to}; render();
+    const land = () => {
+      board[to] = p; render();
+      const el = cells[to].firstElementChild;
+      if (el && el.animate && !reduceMotion()) el.animate([{transform:'scale(1)'},{transform:'scale(.84,1.16)'},{transform:'scale(1.12,.9)'},{transform:'scale(1)'}], {duration:340});
+      finish(p, from, to);
+    };
+    if (!boardEl.animate){ land(); return; }
+    const br = boardEl.getBoundingClientRect();
+    const pos = i => { const r = cells[i].getBoundingClientRect(); return {x: r.left - br.left - boardEl.clientLeft, y: r.top - br.top - boardEl.clientTop, w: r.width, h: r.height}; };
+    const c0 = pos(path[0]), ps = c0.w * 0.9, off = (c0.w - ps) / 2;
+    const fly = document.createElement('div');
+    fly.className = 'piece ' + (p === WHITE ? 'w' : 'b');
+    fly.innerHTML = '<svg viewBox="0 0 100 100"><use href="#pawn"/></svg>';
+    fly.style.cssText = 'position:absolute;left:0;top:0;z-index:5;pointer-events:none;transition:none;width:' + ps + 'px;height:' + ps + 'px;';
+    const T = (x, y, sc) => 'translate(' + (x + off) + 'px,' + (y + off) + 'px) scale(' + sc + ')';
+    const E = 'cubic-bezier(.4,0,.2,1)';
+    const frames = [{transform: T(c0.x, c0.y, 1), easing: E}];
+    for (let i = 1; i < path.length; i++){
+      const a = pos(path[i-1]), b = pos(path[i]);
+      const jump = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > a.w * 1.5;
+      frames.push({transform: T((a.x + b.x) / 2, (a.y + b.y) / 2 - a.h * (jump ? .5 : .14), jump ? 1.25 : 1.07), easing: E});
+      frames.push({transform: T(b.x, b.y, 1), easing: E});
+    }
+    fly.style.transform = frames[0].transform;
+    boardEl.appendChild(fly);
+    const dur = reduceMotion() ? 1 : (path.length - 1) * 320;
+    const anim = fly.animate(frames, {duration: dur, fill: 'forwards'});
+    anim.onfinish = () => { fly.remove(); land(); };
+  }
+  function finish(p, from, to){
+    last = {from, to}; busy = false;
+    if (p === BLACK) lastAI = {from, to};
+    if (hasWon(board, p)){
+      over = true; render();
+      const mine = mode === 'ai' && p === WHITE;
+      $('ovT').textContent = mode === 'ai' ? (mine ? L('youWin') : L('aiWin')) : (p === WHITE ? L('wWin') : L('bWin'));
+      let extra = '';
+      if (mode === 'ai'){ const d = updateRating(mine); extra = ' ' + L('rating') + ': ' + rating + ' (' + (d > 0 ? '+' : '') + d + ')'; }
+      $('ovP').textContent = L('full') + extra;
+      setTimeout(() => $('overlay').classList.add('show'), 400);
+      return;
+    }
+    turn = p === WHITE ? BLACK : WHITE;
+    render();
+    if (mode === 'ai' && turn === BLACK){
+      busy = true;
+      setTimeout(() => {
+        const m = aiPick(board, BLACK, lastAI);
+        if (!m){ busy = false; turn = WHITE; render(); return; }
+        doMove(m.from, m.to, m.path);
+      }, 450);
+    }
+  }
+  const THEMES = [
+    {id:'green',  light:'#eeeed2', dark:'#769656'},
+    {id:'brown',  light:'#f0d9b5', dark:'#b58863'},
+    {id:'blue',   light:'#dee3e6', dark:'#8ca2ad'},
+    {id:'purple', light:'#f0e6f6', dark:'#9b7bb8'},
+    {id:'bw',     light:'#ecebe5', dark:'#575757'}
+  ];
+  let themeId = 'green';
+  const menu = $('palMenu'), lmenu = $('langMenu');
+  function applyTheme(id, save){
+    const t = THEMES.find(x => x.id === id) || THEMES[0]; themeId = t.id;
+    document.documentElement.style.setProperty('--light', t.light);
+    document.documentElement.style.setProperty('--dark', t.dark);
+    [...menu.children].forEach(b => b.classList.toggle('cur', b.dataset.id === t.id));
+    if (save){ try { localStorage.setItem('bord-theme', t.id); } catch(e){} }
+  }
+  function buildMenus(){
+    menu.innerHTML = ''; lmenu.innerHTML = '';
+    THEMES.forEach(t => {
+      const b = document.createElement('button');
+      b.dataset.id = t.id;
+      b.innerHTML = '<span class="sw2" style="background:linear-gradient(135deg,' + t.light + ' 50%,' + t.dark + ' 50%)"></span>' + I18N[lang].th[t.id];
+      b.onclick = () => { applyTheme(t.id, true); closeMenus(); };
+      menu.appendChild(b);
+    });
+    Object.keys(I18N).forEach(code => {
+      const b = document.createElement('button');
+      b.textContent = I18N[code].name; b.classList.toggle('cur', code === lang);
+      b.onclick = () => { setLang(code); closeMenus(); };
+      lmenu.appendChild(b);
+    });
+    const sl = $('spLangs'); sl.innerHTML = '';
+    Object.keys(I18N).forEach(code => {
+      const b = document.createElement('button'); b.textContent = I18N[code].name; b.classList.toggle('cur', code === lang);
+      b.onclick = () => setLang(code); sl.appendChild(b);
+    });
+    applyTheme(themeId, false);
+  }
+  function closeMenus(){ menu.classList.remove('show'); lmenu.classList.remove('show'); }
+  function setLang(code){
+    lang = code; try { localStorage.setItem('bord-lang', code); } catch(e){}
+    document.documentElement.lang = code;
+    document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = L(el.dataset.i18n));
+    $('legendTxt').textContent = L('legend');
+    $('rulesUl').innerHTML = L('r').map(x => '<li>' + x + '</li>').join('');
+    buildMenus(); if (board) render();
+  }
+  $('palBtn').onclick = e => { e.stopPropagation(); const o = menu.classList.contains('show'); closeMenus(); if (!o) menu.classList.add('show'); };
+  $('langBtn').onclick = e => { e.stopPropagation(); const o = lmenu.classList.contains('show'); closeMenus(); if (!o) lmenu.classList.add('show'); };
+  document.addEventListener('click', closeMenus);
+  { let sv = null; try { sv = localStorage.getItem('bord-theme'); } catch(e){} themeId = sv || 'green'; }
+  showRating(0);
+  setLang(lang);
+
+  let toastT = 0;
+  function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1400); }
+  function setMode(m, announce){
+    mode = m; $('modeBtn').textContent = m === 'ai' ? '🤖' : '👥'; start();
+    if (announce) toast(L(m === 'ai' ? 'vsAI' : 'twoP'));
+  }
+  $('modeBtn').onclick = () => setMode(mode === 'ai' ? '2p' : 'ai', true);
+  $('newBtn').onclick = start;
+  $('ovBtn').onclick = start;
+  $('helpBtn').onclick = e => { e.stopPropagation(); closeMenus(); $('rulesOv').classList.add('show'); };
+  $('rulesClose').onclick = () => $('rulesOv').classList.remove('show');
+  $('rulesOv').addEventListener('click', e => { if (e.target.id === 'rulesOv') $('rulesOv').classList.remove('show'); });
+  function fit(){ const st = $('stage'); const z = Math.floor(Math.min(st.clientWidth, st.clientHeight)); if (z > 0){ boardEl.style.width = z + 'px'; boardEl.style.height = z + 'px'; } }
+  addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 150));
+  function hideSplash(m){ $('splash').classList.remove('show'); setMode(m, false); fit(); }
+  $('spStart').onclick = () => hideSplash('ai');
+  $('sp2P').onclick = () => hideSplash('2p');
+  start(); fit(); requestAnimationFrame(fit); setTimeout(fit, 300);
+}
+</script>
+</body>
+</html>
